@@ -57,13 +57,10 @@ PYTHONPATH="C:/dev/Coding Language/src" "C:/dev/Coding Language/.venv/Scripts/py
 `pyproject.toml` (`version =`). There is no `__version__` in the package. The README's
 **Status** line and `llms.txt` repeat it in prose.
 
-`llms.txt` still says "v0.1.0 — prepared, not yet published" and `pip install
-nodus-circuit-breaker  # once published`; 0.1.0 has been on PyPI since 2026-06-01.
-
 ## Release
 
-Published on PyPI (0.1.0). There is **no git tag and no GitHub release** for 0.1.0,
-although `CHANGELOG.md` links to `releases/tag/v0.1.0`.
+Published on PyPI (0.1.0). There is **no git tag and no GitHub release** for 0.1.0;
+`CHANGELOG.md` links 0.1.0 to its PyPI page.
 
 1. `CHANGELOG.md` `[Unreleased]` → `[X.Y.Z] - date`; bump `pyproject.toml`, the README
    Status line and `llms.txt`.
