@@ -7,6 +7,23 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`py.typed`.** The package already had type hints, but without this marker mypy
+  and other type checkers ignored them in an installed copy.
+- **PyPI metadata.** Adds Python 3.13, `Framework :: AsyncIO`, `Typing :: Typed` and
+  `3 :: Only` classifiers, and Changelog and Issues links. `license` is now the SPDX
+  expression `"MIT"` rather than the deprecated `{ text = ... }` table.
+- **README: "Compatibility".** Lists what nodus-lang's `std:circuit_breaker` imports
+  and uses, and which changes break it or other callers.
+
+### Changed
+
+- **README: what `[metrics]` is.** It said "Optional Prometheus metrics via the
+  `[metrics]` extra", but the package exports no metrics and imports nothing from
+  `prometheus-client`. The extra only installs the client for the
+  `on_state_change` recipe, and the README now says so.
+
 ---
 
 ## [0.1.0] — 2026-05-30
