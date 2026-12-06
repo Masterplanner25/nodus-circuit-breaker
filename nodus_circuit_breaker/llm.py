@@ -83,7 +83,9 @@ class CircuitBreakerLLMClient:
             raise LLMCircuitOpenError(str(exc)) from exc
         except LLMCallError:
             raise
-        except Exception as exc:  # pragma: no cover
+        except Exception as exc:
+            # The main error path: any provider error that isn't already an
+            # LLMCallError. It was marked `no cover` through 0.1.0 (#4).
             raise LLMCallError(f"{self._provider} call failed") from exc
 
     def chat(

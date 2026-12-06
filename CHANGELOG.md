@@ -21,6 +21,22 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - **Closed calls.** An interrupted call while closed is still not counted.
   - **Shared logic.** Both paths use one helper, `_record_interrupted`.
 
+- **#4: three smaller defects.**
+  - **`reset()` of a closed breaker fired `on_state_change` with `closed → closed`.**
+    A hook counting or alerting on transitions saw a phantom one. The callback now
+    fires only when the state changes. `reset()` still clears the failure count of
+    a closed breaker; it skips only the callback, not the side effects.
+  - **The recovery timeout used the wall clock.** A backward clock step after the
+    circuit opened kept it open for the step plus the timeout, and a forward step
+    closed it early. Elapsed time is now measured with `time.monotonic()`.
+    `opened_at` is still the wall-clock `datetime`, for display.
+  - **The LLM adapter's main error path was marked `# pragma: no cover`.** Every
+    provider error that isn't already an `LLMCallError` goes through it. The
+    pragma is gone, and a test checks that a provider `ConnectionError` comes back
+    as `LLMCallError` with the original as `__cause__`.
+  - **Also newly tested:** the rejection of a second call while a probe is in
+    flight, which the README documented but no test covered.
+
 ### Added
 
 - **`py.typed`.** The package already had type hints, but without this marker mypy

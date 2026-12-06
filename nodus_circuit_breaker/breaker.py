@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime, timezone
 from enum import Enum
 from threading import Lock
@@ -36,8 +37,9 @@ class CircuitBreaker:
             ``on_state_change`` callback.
         failure_threshold: Consecutive failures required to open the circuit.
         recovery_timeout_secs: Seconds to wait before allowing a probe call.
-        on_state_change: Optional callback fired on every state transition.
-            Signature: ``fn(name: str, previous: str, new: str) -> None``.
+        on_state_change: Optional callback fired on every state transition,
+            and only on a transition: ``reset()`` of a closed breaker fires
+            nothing. Signature: ``fn(name: str, previous: str, new: str) -> None``.
             Exceptions raised by the callback are swallowed — the hook must
             never break the breaker.
     """
@@ -56,11 +58,18 @@ class CircuitBreaker:
         self._state = CircuitState.CLOSED
         self._failure_count = 0
         self._opened_at: datetime | None = None
+        # The recovery timeout is measured on the monotonic clock: a wall-clock
+        # step (NTP, a manual change) must not stretch or cut it short (#4).
+        # opened_at stays a wall-clock datetime, for display.
+        self._opened_monotonic: float | None = None
         self._half_open_in_flight = False
         self._lock = Lock()
 
     def _now(self) -> datetime:
         return datetime.now(timezone.utc)
+
+    def _monotonic(self) -> float:
+        return time.monotonic()
 
     def _transition_to(self, new_state: CircuitState, *, now: datetime) -> None:
         previous_state = self._state
@@ -75,10 +84,17 @@ class CircuitBreaker:
         if new_state == CircuitState.CLOSED:
             self._failure_count = 0
             self._opened_at = None
+            self._opened_monotonic = None
             self._half_open_in_flight = False
         elif new_state == CircuitState.OPEN:
             self._opened_at = now
+            self._opened_monotonic = self._monotonic()
             self._half_open_in_flight = False
+        # The side effects above still apply (reset() of a closed breaker
+        # clears its failure count), but a non-transition is not reported:
+        # through 0.1.0 reset() fired closed -> closed (#4).
+        if previous_state == new_state:
+            return
         if self._on_state_change is not None:
             try:
                 self._on_state_change(self.name, previous_state.value, new_state.value)
@@ -92,8 +108,8 @@ class CircuitBreaker:
                 return "closed"
 
             if self._state == CircuitState.OPEN:
-                if self._opened_at is not None:
-                    elapsed = (now - self._opened_at).total_seconds()
+                if self._opened_monotonic is not None:
+                    elapsed = self._monotonic() - self._opened_monotonic
                     if elapsed >= self.recovery_timeout_secs:
                         self._transition_to(CircuitState.HALF_OPEN, now=now)
                         self._half_open_in_flight = True
