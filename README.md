@@ -8,7 +8,7 @@ no metrics itself: `on_state_change` lets you publish your own, and the
 `[metrics]` extra only installs `prometheus-client` for the Prometheus recipe
 below.
 
-> **Status:** v0.1.0 — published on [PyPI](https://pypi.org/project/nodus-circuit-breaker/).
+> **Status:** v0.2.0 — published on [PyPI](https://pypi.org/project/nodus-circuit-breaker/).
 
 ---
 
