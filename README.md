@@ -111,8 +111,10 @@ cb = CircuitBreaker("svc", on_state_change=on_change)
 ```
 
 `previous` and `new` are the state values (`"closed"`, `"open"`, `"half_open"`).
-Exceptions raised by the callback are swallowed. `reset()` fires it even when the
-circuit is already closed (`closed → closed`).
+Exceptions raised by the callback are swallowed. It fires only on a real
+transition: `reset()` of a breaker that is already closed fires nothing, though
+it still clears the failure count. Through 0.1.0 it fired `closed → closed`
+(#4).
 
 ### Prometheus integration via callback
 
@@ -183,6 +185,11 @@ cb.name           # str
 cb.opened_at      # datetime (UTC) of the last opening, or None
 cb.reset()        # force-close the circuit
 ```
+
+`opened_at` is wall-clock time, for display. The recovery timeout is measured on
+the monotonic clock (`time.monotonic()`), so a system clock change (an NTP step,
+a manual change) neither keeps the circuit open longer nor closes it early.
+Through 0.1.0 it used the wall clock (#4).
 
 ---
 
