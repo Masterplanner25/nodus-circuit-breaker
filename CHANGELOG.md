@@ -7,6 +7,16 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+---
+
+## [0.2.0] — 2026-12-06
+
+**When the breaker opens and closes can change for the same calls.** An interrupted
+half-open probe now re-opens the circuit (#3). The recovery timeout ignores
+system clock changes (#4). Under the README's Compatibility rules, changes to
+when the breaker opens or closes make this a minor release, although each one
+makes the breaker do what its docs already said. The API is unchanged.
+
 ### Fixed
 
 - **#3: an interrupted half-open probe wedged the breaker.** `call()` and
@@ -103,4 +113,5 @@ and `LLMCallError` `provider` / `message` / `original` attributes, and an
 - **No required dependencies** — pure stdlib. Optional `[metrics]` extra
   for `prometheus-client`.
 
+[0.2.0]: https://github.com/Masterplanner25/nodus-circuit-breaker/releases/tag/v0.2.0
 [0.1.0]: https://pypi.org/project/nodus-circuit-breaker/0.1.0/
