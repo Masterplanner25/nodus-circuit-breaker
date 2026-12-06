@@ -7,6 +7,20 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **#3: an interrupted half-open probe wedged the breaker.** `call()` and
+  `async_call()` recorded an outcome only for `Exception`. A probe ended by
+  `asyncio.CancelledError` (a timeout, a cancelled task group, shutdown),
+  `KeyboardInterrupt` or `SystemExit` recorded nothing and kept the probe slot, so
+  every later call was rejected ("probe already in flight") until `reset()`.
+  - **The fix.** An interrupted probe now counts as a failure: the circuit re-opens,
+    the recovery timer restarts, and the exception is re-raised. Releasing the slot
+    without a verdict was the other option, but then, against a hanging dependency,
+    every later call would become a probe and wait out the timeout in turn.
+  - **Closed calls.** An interrupted call while closed is still not counted.
+  - **Shared logic.** Both paths use one helper, `_record_interrupted`.
+
 ### Added
 
 - **`py.typed`.** The package already had type hints, but without this marker mypy
