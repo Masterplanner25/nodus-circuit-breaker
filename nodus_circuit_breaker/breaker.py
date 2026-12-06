@@ -129,6 +129,24 @@ class CircuitBreaker:
             if self._failure_count >= self.failure_threshold:
                 self._transition_to(CircuitState.OPEN, now=now)
 
+    def _record_interrupted(self, phase: str) -> None:
+        """A call was interrupted by a ``BaseException`` that is not an
+        ``Exception``: ``asyncio.CancelledError``, ``KeyboardInterrupt``,
+        ``SystemExit``.
+
+        An interrupted half-open probe counts as a failure: the circuit
+        re-opens and the recovery timer restarts. Cancellation usually means a
+        timeout, and if the slot were released without a verdict each later
+        call would become a probe and wait out the same timeout. An
+        interrupted call while closed says nothing about the dependency and is
+        not counted.
+
+        Through 0.1.0 an interrupted probe recorded nothing, left the probe
+        slot taken, and every later call was rejected until ``reset()`` (#3).
+        """
+        if phase == "half_open":
+            self._record_failure(phase)
+
     def call(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         """Execute ``func(*args, **kwargs)`` with circuit breaker protection.
 
@@ -136,13 +154,17 @@ class CircuitBreaker:
         - OPEN (timeout not elapsed): raise ``CircuitOpenError`` immediately.
         - OPEN (timeout elapsed): transition to HALF_OPEN, try once.
         - HALF_OPEN success: transition to CLOSED.
-        - HALF_OPEN failure: transition back to OPEN, reset timer.
+        - HALF_OPEN failure, or the probe interrupted (``KeyboardInterrupt``
+          and the like): transition back to OPEN, reset timer.
         """
         phase = self._enter_call()
         try:
             result = func(*args, **kwargs)
         except Exception:
             self._record_failure(phase)
+            raise
+        except BaseException:
+            self._record_interrupted(phase)
             raise
         self._record_success(phase)
         return result
@@ -153,12 +175,19 @@ class CircuitBreaker:
         *args: Any,
         **kwargs: Any,
     ) -> Any:
-        """Async version of ``call()`` for coroutine-based clients."""
+        """Async version of ``call()`` for coroutine-based clients.
+
+        A cancelled probe (``asyncio.CancelledError``, as from a timeout in
+        ``asyncio.wait_for``) re-opens the circuit, like a failed one.
+        """
         phase = self._enter_call()
         try:
             result = await coro_func(*args, **kwargs)
         except Exception:
             self._record_failure(phase)
+            raise
+        except BaseException:
+            self._record_interrupted(phase)
             raise
         self._record_success(phase)
         return result

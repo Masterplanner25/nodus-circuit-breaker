@@ -78,13 +78,23 @@ result = asyncio.run(cb.async_call(fetch_async, 21))   # 42
 CLOSED ──(failures ≥ threshold)──► OPEN
 OPEN   ──(timeout elapsed)───────► HALF_OPEN
 HALF_OPEN ──(success)────────────► CLOSED
-HALF_OPEN ──(failure)────────────► OPEN
+HALF_OPEN ──(failure, or probe interrupted)──► OPEN
 ```
 
 - **CLOSED** — normal operation; failures are counted.
 - **OPEN** — all calls immediately raise `CircuitOpenError`; no upstream calls made.
 - **HALF_OPEN** — one probe call allowed; success closes, failure reopens. A
   second call while the probe is in flight raises `CircuitOpenError`.
+
+**An interrupted probe counts as a failure.** If the probe is cancelled
+(`asyncio.CancelledError`, for example from a timeout in `asyncio.wait_for`) or
+interrupted (`KeyboardInterrupt`, `SystemExit`), the circuit re-opens and the
+recovery timer restarts. The exception is re-raised. A cancellation usually means
+the dependency was too slow. If the probe slot were released without a verdict,
+every later call would become a probe and wait out the same timeout. An
+interrupted call while the circuit is **closed** is not counted. Through 0.1.0
+an interrupted probe recorded nothing and kept the probe slot: every later call
+was rejected with "probe already in flight" until `reset()` (#3).
 
 The OPEN → HALF_OPEN move happens lazily, on the first call after the timeout,
 not on a timer.
