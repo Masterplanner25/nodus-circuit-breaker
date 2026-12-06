@@ -3,8 +3,10 @@
 **Three-state circuit breaker (closed → open → half-open) with async support
 and an optional LLM provider adapter.**
 
-Zero required dependencies — pure Python standard library. Optional
-Prometheus metrics via the `[metrics]` extra.
+Zero required dependencies — pure Python standard library. The package exports
+no metrics itself: `on_state_change` lets you publish your own, and the
+`[metrics]` extra only installs `prometheus-client` for the Prometheus recipe
+below.
 
 > **Status:** v0.1.0 — published on [PyPI](https://pypi.org/project/nodus-circuit-breaker/).
 
@@ -174,10 +176,42 @@ cb.reset()        # force-close the circuit
 
 ---
 
+## Compatibility
+
+**nodus-lang depends on this package** without declaring it. Its
+`std:circuit_breaker` module does
+`from nodus_circuit_breaker.breaker import CircuitBreaker, CircuitOpenError`,
+then uses:
+- `CircuitBreaker(name, failure_threshold=..., recovery_timeout_secs=...)`;
+- `.call()`, `.reset()` and `.state`.
+
+If any of those changes, nothing raises: the language answers
+`kind: "dependency_error"`, as if this package weren't installed. CI's
+`dependents` job runs nodus-lang's binding tests against every change here.
+nodus-http, nodus-sdk and claw declare it too, and nodus-llm imports
+`LLMClient` from it for type checking.
+
+**What counts as breaking:**
+
+| Change | Effect on existing code | Kind |
+|---|---|---|
+| `nodus_circuit_breaker.breaker` moved or renamed (even with the names still exported from the top level) | nodus-lang's import fails, and `std:circuit_breaker` reports the package missing | Breaking |
+| `CircuitBreaker` constructor arguments, `call`, `async_call`, `reset`, `state`, `CircuitOpenError` or `CircuitState` renamed or changed | Callers break; nodus-lang silently | Breaking |
+| When the breaker opens, half-opens or closes (thresholds, timing, what counts as a failure) | Calls that went through are rejected, or the reverse | Breaking (behaviour) |
+| `LLMClient` gains a required method, or `CircuitBreakerLLMClient` calls a new one | Existing clients stop satisfying it | Breaking |
+| New optional argument, callback or method | None | Compatible |
+
+Before 1.0, a compatible change takes a patch release and a breaking change a
+minor release (0.x → 0.x+1). A breaking change's CHANGELOG entry opens by saying
+what breaks.
+
+---
+
 ## Design
 
 - **No required dependencies.** Core breaker and LLM adapter are pure stdlib.
-  Prometheus integration is opt-in via `[metrics]` extra.
+  The `[metrics]` extra installs `prometheus-client` and nothing else. No code
+  here imports it; it's for the `on_state_change` recipe.
 - **Thread-safe.** State transitions use `threading.Lock`.
 - **Callback-driven observability.** `on_state_change` decouples metrics from
   the breaker itself.

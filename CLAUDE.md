@@ -4,7 +4,7 @@
 
 A three-state circuit breaker (`CircuitBreaker`: closed → open → half-open, with `call`
 and `async_call`) plus `CircuitBreakerLLMClient`, which wraps any object with a
-`chat(messages, **kwargs)` method. Pure stdlib; `[metrics]` adds `prometheus-client`.
+`chat(messages, **kwargs)` method. Pure stdlib; `[metrics]` installs `prometheus-client` (see below).
 Published to **PyPI** as `nodus-circuit-breaker`.
 
 It does **not** depend on `nodus-lang`, and it is **not** a registered dependent
@@ -32,9 +32,26 @@ cd C:\dev\nodus-circuit-breaker
 ```
 
 The language repo's `.venv` has this package installed editable, with `pytest-asyncio`
-(the async tests use `asyncio_mode = "auto"`). **There is no CI in this repo**: a local
-run is the only check before merge. Ruff is not configured here and `ruff check .`
-reports unused imports in `tests/test_breaker.py`.
+(the async tests use `asyncio_mode = "auto"`). Ruff is not configured here and
+`ruff check .` reports unused imports in `tests/test_breaker.py`.
+
+**CI** (`.github/workflows/ci.yml`, since 2026-12-06) has two jobs:
+- **`test`**, the required status check on `main` (branches up to date, applied to
+  admins). It runs pytest on Python 3.11, 3.12 and 3.13, the versions the classifiers
+  list; a new classifier needs a matching version in the job. It builds the wheel and
+  sdist and runs `twine check`. From `/tmp`, it installs the wheel and checks that it
+  ships `py.typed` and `LICENSE`, that `nodus_circuit_breaker.breaker` imports, and that
+  the breaker opens, rejects and resets. If the job is renamed, the protection rule has
+  to change with it.
+- **`dependents`**, not required. It clones the language repo (`Masterplanner25/Nodus`,
+  depth 1) and runs `tests/test_retry_cb_stdlib.py -k "test_cb_ or
+  test_std_circuit_breaker"` against this checkout with `PYTHONPATH=src`. The prefix
+  form matters: `-k cb` also matches the module name and selects the nodus-retry tests,
+  which skip. It fails if any selected test skips, since those `importorskip` this
+  package.
+
+The `[metrics]` extra installs `prometheus-client`, which no code here imports; it is
+for the README's `on_state_change` recipe.
 
 Before changing the constructor, `call`, `reset`, `state` or `CircuitOpenError`, also
 run the language's binding tests:
