@@ -104,6 +104,7 @@ jobs:
 
       - name: nodus-lang's std:circuit_breaker tests against this checkout
         run: |
+          set -o pipefail  # pytest is piped into tee; without this a failing test passes the step
           python -m pip install --quiet -e . pytest tzdata
           python -c "import nodus_circuit_breaker, os, sys; p = nodus_circuit_breaker.__file__; print(p); sys.exit(0 if p.startswith(os.environ['GITHUB_WORKSPACE']) else 'nodus-circuit-breaker is not this checkout')"
           git clone --depth 1 https://github.com/Masterplanner25/Nodus /tmp/nodus-lang
